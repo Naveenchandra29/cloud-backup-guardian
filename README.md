@@ -15,6 +15,22 @@ An automated AWS cloud backup and recovery system that securely backs up files u
 
 ## Workflow
 
+1. User uploads a file to the Amazon S3 source bucket.
+2. S3 event notification automatically triggers the AWS Lambda function.
+3. Lambda reads the uploaded file and copies it to the backup S3 bucket.
+4. Backup metadata, including file name, backup status, timestamp and file size, is stored in DynamoDB.
+5. Amazon SNS sends an email notification with the backup result.
+6. CloudWatch captures Lambda execution logs for monitoring and troubleshooting.
+
+### File Recovery
+
+1. User invokes the Lambda recovery operation.
+2. Lambda checks the backup metadata in DynamoDB.
+3. The requested file is retrieved from the backup S3 bucket.
+4. The restored file is uploaded to the source S3 bucket.
+5. The recovery result is returned to the user.
+## Workflow
+
 1. A user uploads a file to the source S3 bucket.
 2. An S3 event triggers the Lambda function.
 3. Lambda copies the uploaded file to the backup bucket.
