@@ -25,9 +25,9 @@ An automated AWS cloud backup and recovery system that securely backs up files u
 ### File Recovery
 
 1. User invokes the Lambda recovery operation.
-2. Lambda checks the backup metadata in DynamoDB.
-3. The requested file is retrieved from the backup S3 bucket.
-4. The restored file is uploaded to the source S3 bucket.
+2. Lambda identifies the requested backup object.
+3. The file is copied from the backup S3 bucket to the source S3 bucket.
+4. Lambda verifies the restored file.
 5. The recovery result is returned to the user.
 
 ## Technology Stack
@@ -53,35 +53,22 @@ An automated AWS cloud backup and recovery system that securely backs up files u
 - Execution monitoring using CloudWatch
 - IAM-based access control and permissions
 
-## Project Status
-
-**Implemented and tested:** Automated S3 backup, metadata tracking, email notifications and file recovery.
-## Workflow
-
-1. A user uploads a file to the source S3 bucket.
-2. An S3 event triggers the Lambda function.
-3. Lambda copies the uploaded file to the backup bucket.
-4. The backup is verified using object size.
-5. Backup metadata is stored in DynamoDB.
-6. SNS sends a success or failure notification.
-7. Files can be restored from the backup bucket using Lambda.
-
-## Features
-
-- Automated S3 backups
-- Duplicate upload detection
-- Backup verification
-- DynamoDB metadata tracking
-- SNS email notifications
-- Manual file recovery
-- CloudWatch monitoring
-
 ## Project Structure
 
 ```text
 cloud-backup-guardian/
+├── assets/
+│   └── architecture.png
 ├── lambda/
-│   └── lambda_function.py
+│   ├── lambda_function.py
+│   └── README.md
+├── screenshots/
+│   ├── s3-source.png
+│   ├── s3-backup.png
+│   ├── lambda-function.png
+│   ├── dynamodb-metadata.png
+│   ├── sns-notification.png
+│   └── file-recovery.png
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -96,10 +83,6 @@ cloud-backup-guardian/
 | DDB_TABLE | DynamoDB metadata table |
 | SNS_TOPIC_ARN | SNS notification topic ARN |
 
-## Technologies Used
-
-Python, AWS Lambda, Amazon S3, DynamoDB, SNS, CloudWatch, IAM, Boto3.
-
 ## Testing
 
 Successfully tested:
@@ -108,8 +91,6 @@ Successfully tested:
 - SNS email notifications
 - File restoration
 - Backup verification
-
-## Author
 
 ## Project Screenshots
 
@@ -130,6 +111,8 @@ Successfully tested:
 
 ### 6. File Recovery Verification
 ![File Recovery](screenshots/file-recovery.png)
+
+## Author
 
 Naveen Chandra
 
