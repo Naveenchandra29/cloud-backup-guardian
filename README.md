@@ -111,6 +111,26 @@ Successfully tested:
 
 ## Author
 
+## Project Screenshots
+
+### 1. Source S3 Bucket
+![Source S3 Bucket](screenshots/s3-source.png)
+
+### 2. Backup S3 Bucket
+![Backup S3 Bucket](screenshots/s3-backup.png)
+
+### 3. Lambda Function Execution
+![Lambda Function](screenshots/lambda-function.png)
+
+### 4. DynamoDB Metadata
+![DynamoDB Metadata](screenshots/dynamodb-metadata.png)
+
+### 5. SNS Email Notifications
+![SNS Notifications](screenshots/sns-notification.png)
+
+### 6. File Recovery Verification
+![File Recovery](screenshots/file-recovery.png)
+
 Naveen Chandra
 
 GitHub: https://github.com/Naveenchandra29
