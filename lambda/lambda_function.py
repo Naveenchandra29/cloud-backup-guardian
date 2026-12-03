@@ -1,3 +1,4 @@
+
 import os
 import json
 import boto3
@@ -41,13 +42,13 @@ def notify(message):
 def backup_file(bucket, key, event_time=None, version_id=None, etag=None):
     timestamp = event_time or utc_now()
 
-    # Generate a stable ID to identify duplicate upload events.
     identity = f"{bucket}/{key}/{version_id or etag or timestamp}"
     backup_id = hashlib.sha256(identity.encode()).hexdigest()
 
-    # Check whether this exact upload was already backed up successfully.
     try:
-        existing = table.get_item(Key={"backup_id": backup_id}).get("Item")
+        existing = table.get_item(
+            Key={"backup_id": backup_id}
+        ).get("Item")
 
         if existing and existing.get("backup_status") == "SUCCESS":
             logger.info("Duplicate upload detected: %s", key)
@@ -58,11 +59,22 @@ def backup_file(bucket, key, event_time=None, version_id=None, etag=None):
                 "timestamp": timestamp
             }
 
-    except ClientError:
-        logger.exception("DynamoDB duplicate-check failed")
+        head_args = {"Bucket": bucket, "Key": key}
 
-    try:
-        head = s3.head_object(Bucket=bucket, Key=key)
+        if version_id:
+            head_args["VersionId"] = version_id
+
+        head = s3.head_object(**head_args)
+
+        # Prevent restored objects from triggering another backup.
+        if head.get("Metadata", {}).get("restored-by") == "cloud-backup-guardian":
+            logger.info("Skipping restored object: %s", key)
+            return {
+                "file_name": key.split("/")[-1],
+                "backup_status": "RESTORE_OBJECT_SKIPPED",
+                "timestamp": timestamp
+            }
+
         file_size = head["ContentLength"]
         source_etag = head.get("ETag", "").strip('"')
         source_version = version_id or head.get("VersionId")
@@ -72,18 +84,23 @@ def backup_file(bucket, key, event_time=None, version_id=None, etag=None):
         if source_version:
             copy_source["VersionId"] = source_version
 
-        # Copy file to the backup bucket.
-        s3.copy_object(
+        copy_result = s3.copy_object(
             Bucket=BACKUP_BUCKET,
             Key=key,
             CopySource=copy_source
         )
 
-        # Verify that the backup object exists and has the expected size.
-        backup_head = s3.head_object(
-            Bucket=BACKUP_BUCKET,
-            Key=key
-        )
+        backup_version = copy_result.get("VersionId")
+
+        backup_head_args = {
+            "Bucket": BACKUP_BUCKET,
+            "Key": key
+        }
+
+        if backup_version:
+            backup_head_args["VersionId"] = backup_version
+
+        backup_head = s3.head_object(**backup_head_args)
 
         if backup_head["ContentLength"] != file_size:
             raise Exception("Backup verification failed: file size mismatch")
@@ -106,17 +123,21 @@ def backup_file(bucket, key, event_time=None, version_id=None, etag=None):
         if source_version:
             item["source_version_id"] = source_version
 
-        table.put_item(Item=item)
+        if backup_version:
+            item["backup_version_id"] = backup_version
 
-        logger.info("Backup successful: %s", key)
+        table.put_item(Item=item)
 
         message = {
             "file_name": key.split("/")[-1],
             "timestamp": item["timestamp"],
             "backup_status": "SUCCESS",
-            "file_size": file_size
+            "file_size": file_size,
+            "backup_id": backup_id,
+            "backup_version_id": backup_version
         }
 
+        logger.info("Backup successful: %s", key)
         notify(message)
 
         return message
@@ -149,25 +170,46 @@ def backup_file(bucket, key, event_time=None, version_id=None, etag=None):
         raise
 
 
-def restore_file(backup_key, destination_key=None):
+def restore_file(
+    backup_key,
+    destination_key=None,
+    backup_id=None,
+    backup_version_id=None
+):
     destination_key = destination_key or backup_key
     timestamp = utc_now()
 
     try:
-        # Check that the backup object exists.
-        backup_head = s3.head_object(
-            Bucket=BACKUP_BUCKET,
-            Key=backup_key
-        )
+        backup_head_args = {
+            "Bucket": BACKUP_BUCKET,
+            "Key": backup_key
+        }
 
-        # Restore by copying from backup bucket into source bucket.
+        if backup_version_id:
+            backup_head_args["VersionId"] = backup_version_id
+
+        backup_head = s3.head_object(**backup_head_args)
+
+        copy_source = {
+            "Bucket": BACKUP_BUCKET,
+            "Key": backup_key
+        }
+
+        if backup_version_id:
+            copy_source["VersionId"] = backup_version_id
+
         s3.copy_object(
             Bucket=SOURCE_BUCKET,
             Key=destination_key,
-            CopySource={
-                "Bucket": BACKUP_BUCKET,
-                "Key": backup_key
-            }
+            CopySource=copy_source,
+            MetadataDirective="REPLACE",
+            Metadata={
+                "restored-by": "cloud-backup-guardian"
+            },
+            ContentType=backup_head.get(
+                "ContentType",
+                "application/octet-stream"
+            )
         )
 
         restored_head = s3.head_object(
@@ -186,8 +228,27 @@ def restore_file(backup_key, destination_key=None):
             "file_size": restored_head["ContentLength"]
         }
 
-        logger.info("Recovery successful: %s", destination_key)
+        if backup_id:
+            table.update_item(
+                Key={"backup_id": backup_id},
+                UpdateExpression=(
+                    "SET recovery_status = :status, "
+                    "recovery_timestamp = :timestamp, "
+                    "restored_key = :key"
+                ),
+                ExpressionAttributeValues={
+                    ":status": "SUCCESS",
+                    ":timestamp": timestamp,
+                    ":key": destination_key
+                }
+            )
+            result["backup_id"] = backup_id
+        else:
+            logger.warning(
+                "No backup_id supplied; DynamoDB recovery status not updated."
+            )
 
+        logger.info("Recovery successful: %s", destination_key)
         notify(result)
 
         return result
@@ -209,14 +270,14 @@ def restore_file(backup_key, destination_key=None):
 def lambda_handler(event, context):
     logger.info("Received event: %s", json.dumps(event))
 
-    # Manual recovery mode via Lambda test event.
     if event.get("action") == "restore":
-        backup_key = event["backup_key"]
-        destination_key = event.get("destination_key", backup_key)
+        return restore_file(
+            backup_key=event["backup_key"],
+            destination_key=event.get("destination_key"),
+            backup_id=event.get("backup_id"),
+            backup_version_id=event.get("backup_version_id")
+        )
 
-        return restore_file(backup_key, destination_key)
-
-    # Process S3 upload events.
     records = event.get("Records", [])
     results = []
 
