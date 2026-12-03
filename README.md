@@ -1,0 +1,71 @@
+# Cloud Backup Guardian
+
+An automated AWS cloud backup and recovery system that securely backs up files uploaded to Amazon S3, tracks backup metadata, sends notifications, and supports file restoration.
+
+## Architecture
+
+- **Amazon S3:** Source and backup storage
+- **AWS Lambda:** Automated backup and recovery processing
+- **Amazon DynamoDB:** Backup metadata and status tracking
+- **Amazon SNS:** Email notifications
+- **Amazon CloudWatch:** Monitoring, logs and invocation metrics
+- **AWS IAM:** Access control and permissions
+
+## Workflow
+
+1. A user uploads a file to the source S3 bucket.
+2. An S3 event triggers the Lambda function.
+3. Lambda copies the uploaded file to the backup bucket.
+4. The backup is verified using object size.
+5. Backup metadata is stored in DynamoDB.
+6. SNS sends a success or failure notification.
+7. Files can be restored from the backup bucket using Lambda.
+
+## Features
+
+- Automated S3 backups
+- Duplicate upload detection
+- Backup verification
+- DynamoDB metadata tracking
+- SNS email notifications
+- Manual file recovery
+- CloudWatch monitoring
+
+## Project Structure
+
+```text
+cloud-backup-guardian/
+├── lambda/
+│   └── lambda_function.py
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+## Environment Variables
+
+| Variable | Description |
+|---|---|
+| SOURCE_BUCKET | Original S3 bucket |
+| BACKUP_BUCKET | Backup S3 bucket |
+| DDB_TABLE | DynamoDB metadata table |
+| SNS_TOPIC_ARN | SNS notification topic ARN |
+
+## Technologies Used
+
+Python, AWS Lambda, Amazon S3, DynamoDB, SNS, CloudWatch, IAM, Boto3.
+
+## Testing
+
+Successfully tested:
+- Automatic file backup
+- Backup metadata storage
+- SNS email notifications
+- File restoration
+- Backup verification
+
+## Author
+
+Naveen Chandra
+
+GitHub: https://github.com/Naveenchandra29
