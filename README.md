@@ -29,6 +29,33 @@ An automated AWS cloud backup and recovery system that securely backs up files u
 3. The requested file is retrieved from the backup S3 bucket.
 4. The restored file is uploaded to the source S3 bucket.
 5. The recovery result is returned to the user.
+
+## Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Cloud Platform | AWS |
+| Storage | Amazon S3 |
+| Compute | AWS Lambda (Python) |
+| Database | Amazon DynamoDB |
+| Notifications | Amazon SNS |
+| Monitoring | Amazon CloudWatch |
+| Security | AWS IAM |
+| Version Control | Git, GitHub |
+
+## Key Features
+
+- Automated file backup using S3 event notifications
+- Secure storage across source and backup buckets
+- Backup metadata tracking using DynamoDB
+- Email notifications through Amazon SNS
+- File restoration from backup storage
+- Execution monitoring using CloudWatch
+- IAM-based access control and permissions
+
+## Project Status
+
+**Implemented and tested:** Automated S3 backup, metadata tracking, email notifications and file recovery.
 ## Workflow
 
 1. A user uploads a file to the source S3 bucket.
