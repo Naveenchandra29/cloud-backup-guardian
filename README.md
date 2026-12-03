@@ -4,6 +4,8 @@ An automated AWS cloud backup and recovery system that securely backs up files u
 
 ## Architecture
 
+![Cloud Backup Guardian Architecture](assets/architecture.png)
+
 - **Amazon S3:** Source and backup storage
 - **AWS Lambda:** Automated backup and recovery processing
 - **Amazon DynamoDB:** Backup metadata and status tracking
